@@ -47,13 +47,18 @@ export class Report {
   }
 }
 
-function byMagnitude(entries: Measurement[]) {
+export interface Metric {
+  key: string;
+  amount: number;
+}
+
+function byMagnitude<T extends Metric>(entries: readonly T[]) {
   return entries.toSorted((a, b) => b.amount - a.amount);
 }
 
-export function regressions(before: Measurement[], after: Measurement[]) {
+export function regressions<T extends Metric>(before: readonly T[], after: readonly T[]) {
   const previous = Map.groupBy(byMagnitude(before), (item) => item.key);
-  const hits: Measurement[] = [];
+  const hits: T[] = [];
   for (const [key, group] of Map.groupBy(byMagnitude(after), (item) => item.key)) {
     const baseline = previous.get(key);
     group.forEach((finding, index) => {

@@ -14,6 +14,12 @@ test "$("$cli" --version)" = "$version"
 "$cli" --preset strict --format-check --format github
 
 cd "$project"
+node --input-type=module -e '
+  import { findRegressions } from "anti-slop-ci";
+  import assert from "node:assert/strict";
+  const finding = { key: "size", amount: 1 };
+  assert.deepEqual(findRegressions([finding], [finding]), []);
+'
 echo 'export const value = 42;' > example.ts
 "$cli" --preset strict --format-check
 

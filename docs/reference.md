@@ -148,3 +148,35 @@ Lines and columns start at 1. Severity is `error` or `warn`. The `ignored` count
 | A script cannot read the JSON report | Check the exit code. For code 2, read the diagnostic on standard error. |
 
 [Report a problem](https://github.com/XeasGmbH/anti-slop-ci/issues) with a small example, the command, and the versions from `node --version` and `npx anti-slop-ci --version`. Remove private code and credentials first.
+
+## Custom checks in Node.js
+
+Install the package with `npm install --save-dev anti-slop-ci`. Use the Node.js API when you have a rule that belongs to your project, such as a limit on the number of entries in a text file. Save this example as `review.mjs` and run `node review.mjs` from the repository root after fetching your target branch.
+
+```js
+import { reviewChanges } from "anti-slop-ci";
+
+const { findings } = reviewChanges({
+  base: "origin/main",
+  include: (path) => path.endsWith(".txt"),
+  inspect(path, source) {
+    const count = source.split(/\r?\n/).filter((line) => line.trim()).length;
+    const amount = Math.max(0, count - 100);
+    return { findings: amount ? [{ path, key: "entries", amount }] : [] };
+  },
+});
+
+for (const item of findings) {
+  console.error(item.path, "exceeds the limit by", item.amount);
+}
+process.exitCode = findings.length ? 1 : 0;
+```
+
+Unlike the working-tree CLI, `reviewChanges` compares the supplied commit directly with the committed `HEAD`. On a GitHub pull request merge commit, pass the target SHA as `base`. To compare from the branch point instead, pass the output of `git merge-base origin/main HEAD`. Both commits must be available locally.
+
+- `inspect` runs synchronously on the selected files in each revision. Return an array under `findings`. Give each finding a stable string `key` and a positive numeric `amount`. Use 1 for a yes/no check. Matching runs separately per file, follows renames and pairs the highest amounts first.
+- The result contains `findings`, a set of selected current paths in `changedPaths`, the total Git path count in `changedCount` and an array of growing groups in `duplicates`. You decide which findings should fail CI.
+- To detect copies, also return `implementations` with a string `key` per item. Supply an optional `includeUnchanged(path)` filter to look for matching implementations in unchanged tracked files. For these files, the third argument to `inspect` has `duplicatesOnly: true`. Their findings are ignored.
+- For data you already collected, use `findRegressions(before, after)`, `findDuplicateGroups(items)` or `findNewDuplicateGroups(before, after)`. The package also exports `parseChangedPaths` for NUL-delimited Git name-status output, `lineCounts` for cumulative non-empty line counts, and `lintMeasurements(path, messages, options)` for ESLint diagnostics. The latter accepts a `scope(line, column)` function and a `complexityLimit`. Fatal diagnostics stop the review.
+
+The API runs only the callbacks you provide. Keep the CLI or Action in your workflow for the built-in checks.
