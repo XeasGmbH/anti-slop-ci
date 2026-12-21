@@ -11,12 +11,12 @@ Open a terminal in **your project's root directory**, where the `.git` folder li
 Run this before you commit. You don't need to clone Anti-Slop CI or add it to your project.
 
 ```sh
-npx --yes https://github.com/XeasGmbH/anti-slop-ci/releases/download/v1.0.0/anti-slop-ci-1.0.0.tgz --base HEAD
+npx anti-slop-ci --base HEAD
 ```
 
 `npx` downloads the scanner. It reads your files locally and leaves them unchanged. No source code is uploaded.
 
-| When | After `.tgz` | What gets checked |
+| When | Arguments for `npx anti-slop-ci` | What gets checked |
 | --- | --- | --- |
 | Before a commit | `--base HEAD` | Staged and unstaged changes, plus new files Git doesn't ignore |
 | Before opening a pull request | `--base origin/main` | All changes since your branch split from `main`, including local edits |

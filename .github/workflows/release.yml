@@ -74,13 +74,12 @@ jobs:
             cmp anti-slop-ci-*.tgz published/anti-slop-ci-*.tgz
           else
             package="anti-slop-ci-${GITHUB_REF_NAME#v}.tgz"
-            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$package"
             gh release create "$GITHUB_REF_NAME" "$package" SHA256SUMS \
               --verify-tag --title "Anti-Slop CI $GITHUB_REF_NAME" \
               --notes "Run from a project root with Node.js 22.13 or 24+.
 
           ~~~sh
-          npx --yes $url --base origin/main
+          npx anti-slop-ci@${GITHUB_REF_NAME#v} --base origin/main
           ~~~
 
           Omit the base argument to check the whole project."
