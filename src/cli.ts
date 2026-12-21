@@ -8,14 +8,23 @@ import type { Finding } from "./findings.ts";
 const help = `Usage: anti-slop-ci [options]
 
 Check JavaScript and TypeScript in the current directory.
+Without --base, the scanner reports existing problems too.
 
-  --base <ref>       Only report regressions since the merge base with HEAD
+Examples (run from your Git repository root)
+  npx anti-slop-ci --base HEAD         Check uncommitted changes
+  npx anti-slop-ci --base origin/main  Check your branch and local edits
+  npx anti-slop-ci                     Check the whole project
+
+Options
+  --base <ref>       Report new or worse findings since the branches split
   --preset <name>    standard (default) or strict
   --format <format>  text (default), json or github
   --format-check     Check formatting with Oxfmt defaults
   --list-rules       List effective rules, levels and limits
   --version          Print the version
-  --help             Show this help`;
+  --help             Show this help
+
+Exit codes: 0 passed, 1 blocking findings, 2 scan could not finish`;
 
 function escapeData(value: string) {
   return value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");

@@ -76,13 +76,18 @@ jobs:
             package="anti-slop-ci-${GITHUB_REF_NAME#v}.tgz"
             gh release create "$GITHUB_REF_NAME" "$package" SHA256SUMS \
               --verify-tag --title "Anti-Slop CI $GITHUB_REF_NAME" \
-              --notes "Run from a project root with Node.js 22.13 or 24+.
+              --generate-notes \
+              --notes "## Check your changes
+
+          Run from the root of your Git repository with Node.js 24 or newer, or Node.js 22.13+ on the 22.x line.
 
           ~~~sh
           npx anti-slop-ci@${GITHUB_REF_NAME#v} --base origin/main
           ~~~
 
-          Omit the base argument to check the whole project."
+          Replace origin/main with your target branch. Use HEAD for uncommitted changes or omit the entire --base option for a full scan.
+
+          [Set up pull request checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#check-every-pull-request) · [Troubleshooting]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/reference.md#troubleshooting)"
           fi
           major="${GITHUB_REF_NAME%%.*}"
           if gh api "repos/$GH_REPO/git/ref/tags/$major" --silent; then

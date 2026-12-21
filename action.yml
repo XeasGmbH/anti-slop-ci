@@ -1,17 +1,17 @@
 name: Anti-Slop CI
-description: Detect JavaScript and TypeScript quality regressions without uploading code.
+description: Catch new JavaScript and TypeScript errors in pull requests while keeping source code on your runner.
 branding:
   icon: check-circle
   color: green
 inputs:
   base:
-    description: Git ref to compare with. Defaults to the PR base SHA or a full scan.
+    description: Compare against a branch, tag or commit. Defaults to the pull request target SHA or a full scan on other events.
     default: ${{ github.event.pull_request.base.sha || '' }}
   preset:
-    description: Override the repository preset with standard or strict.
+    description: Choose standard or strict. Leave empty to use the project's preset.
     default: ''
   format-check:
-    description: Check Oxfmt default formatting without writing files.
+    description: Set to true to require Oxfmt defaults without rewriting files.
     default: 'false'
 runs:
   using: composite
