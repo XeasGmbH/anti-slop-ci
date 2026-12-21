@@ -9,7 +9,7 @@ Say your limit is 50 lines per function. You open a 90-line function to fix a bu
 From the project root, run this with Node.js 22.13+ on the 22.x line or Node.js 24+.
 
 ```sh
-npx --yes https://github.com/XeasGmbH/anti-slop-ci/releases/download/v1.0.0/anti-slop-ci-1.0.0.tgz --base origin/main
+npx --yes https://github.com/XeasGmbH/anti-slop-ci/releases/download/v1.0.1/anti-slop-ci-1.0.1.tgz --base origin/main
 ```
 
 Replace `origin/main` with your target branch. Omit `--base origin/main` for a full scan. The first run downloads the tool. Your code stays on your machine.
