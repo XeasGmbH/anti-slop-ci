@@ -1,6 +1,6 @@
 {
   "name": "anti-slop-ci",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Catch new JavaScript and TypeScript errors before you merge. Run locally or in GitHub Actions without uploading source code.",
   "homepage": "https://github.com/XeasGmbH/anti-slop-ci#readme",
   "bugs": {
@@ -11,6 +11,8 @@
     "type": "git",
     "url": "git+https://github.com/XeasGmbH/anti-slop-ci.git"
   },
+  "main": "./dist/review.js",
+  "types": "./dist/review.d.ts",
   "bin": {
     "anti-slop-ci": "dist/cli.js"
   },

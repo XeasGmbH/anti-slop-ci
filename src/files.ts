@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { git, readBlobs, diffPaths } from "./git.ts";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Settings } from "./config.ts";
@@ -15,14 +15,6 @@ function include(path: string, settings: Settings) {
     !path.split("/").some((part) => excluded.has(part)) &&
     !settings.ignore.some((pattern) => pattern.match(path))
   );
-}
-
-function git(...args: string[]) {
-  return execFileSync("git", args, {
-    encoding: "utf8",
-    maxBuffer: 128 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
 }
 
 function root() {
@@ -52,49 +44,13 @@ function regular(path: string) {
   );
 }
 
-function readBase(commit: string, changes: Map<string, string | undefined>) {
-  const paths = [...changes.values()].filter((path) => path !== undefined);
-  const sources = new Map<string, string>();
-  if (paths.length === 0) {
-    return sources;
-  }
-  const input = paths.map((path) => `${commit}:${path}\0`).join("");
-  const data = execFileSync("git", ["cat-file", "--batch", "-z"], {
-    input,
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  let offset = 0;
-  for (const path of paths) {
-    const end = data.indexOf(10, offset);
-    const [, type, size] = data.toString("utf8", offset, end).split(" ");
-    if (type !== "blob" || !Number.isSafeInteger(Number(size))) {
-      throw new Error(`Cannot read baseline file ${path}`);
-    }
-    const start = end + 1;
-    sources.set(path, data.toString("utf8", start, start + Number(size)));
-    offset = start + Number(size) + 1;
-  }
-  return sources;
-}
-
 function changesSince(commit: string, settings: Settings) {
-  const fields = git(
-    "diff",
-    "--no-ext-diff",
-    "--no-textconv",
-    "--name-status",
-    "-z",
-    "--find-renames",
-    commit,
-    "--",
-  ).split("\0");
   const changes = new Map<string, string | undefined>();
-  for (let i = 0; i < fields.length - 1;) {
-    const status = fields[i++];
-    const path = fields[i++];
-    const current = status.startsWith("R") ? fields[i++] : path;
-    const previous = !["A", "T"].includes(status) && include(path, settings) ? path : undefined;
-    changes.set(current, previous);
+  for (const { before, after } of diffPaths(commit)) {
+    const current = after ?? before;
+    if (current) {
+      changes.set(current, before && include(before, settings) ? before : undefined);
+    }
   }
   for (const path of git("ls-files", "-z", "--others", "--exclude-standard").split("\0")) {
     if (path && !changes.has(path)) {
@@ -126,5 +82,12 @@ export function listFiles(settings: Settings, base?: string) {
     );
   }
   const changes = changesSince(commit, settings);
-  return { files, changes, sources: readBase(commit, changes) };
+  return {
+    files,
+    changes,
+    sources: readBlobs(
+      commit,
+      [...changes.values()].filter((path) => path !== undefined),
+    ),
+  };
 }

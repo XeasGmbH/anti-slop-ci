@@ -1,3 +1,4 @@
+import { lineCounts } from "./metrics.ts";
 import type { TSESTree as AST } from "@typescript-eslint/types";
 import { parse as json, type ParseError } from "jsonc-parser";
 import { parse, type Parsed } from "./tree.ts";
@@ -143,10 +144,7 @@ function measureFunction(fn: Fn, view: boolean, lines: number[], report: Report)
 }
 
 function sizes(source: string, report: Report) {
-  const lines = [0];
-  for (const line of source.split(/\r\n?|\n|\u2028|\u2029/)) {
-    lines.push(lines[lines.length - 1] + Number(Boolean(line.trim())));
-  }
+  const lines = lineCounts(source.split(/\r\n?|\n|\u2028|\u2029/));
   const count = lines[lines.length - 1];
   const max = report.settings.limits["max-file-lines"];
   if (count > max) {

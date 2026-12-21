@@ -88,6 +88,10 @@ The `strict` preset promotes warnings to errors and flags code comments. If your
 
 Formatting is optional. Add `--format-check` locally or set `format-check: 'true'` in the Action's `with` block. [See the options, file exclusions and examples](https://github.com/XeasGmbH/anti-slop-ci/blob/main/docs/reference.md).
 
+## Already have your own checks?
+
+Use the [Node.js review API](https://github.com/XeasGmbH/anti-slop-ci/blob/main/docs/reference.md#custom-checks-in-nodejs) to compare the results of your own rules across Git commits. You supply the rule and decide which files it checks. Anti-Slop CI handles renames, repeated findings and duplicate groups.
+
 ## What gets checked?
 
 JavaScript, JSX, TypeScript and TSX get the full set of checks. Vue, Svelte and Astro files get Oxlint checks on their scripts. The scanner reads code without running it. Keep your tests and type checker in CI.
