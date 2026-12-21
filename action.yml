@@ -10,6 +10,9 @@ inputs:
   preset:
     description: Choose standard or strict. Leave empty to use the project's preset.
     default: ''
+  allow-config:
+    description: Set to false to reject a repository .anti-slop.json and enforce the chosen preset unchanged.
+    default: 'true'
   format-check:
     description: Set to true to require Oxfmt defaults without rewriting files.
     default: 'false'
@@ -27,10 +30,15 @@ runs:
     - name: Scan the checkout
       shell: bash
       env:
+        ALLOW_CONFIG: ${{ inputs.allow-config }}
         BASE_REF: ${{ inputs.base }}
         PRESET: ${{ inputs.preset }}
         FORMAT_CHECK: ${{ inputs.format-check }}
       run: |
+        if [[ "$ALLOW_CONFIG" != true && ( -e .anti-slop.json || -L .anti-slop.json ) ]]; then
+          echo "::error::This workflow requires the shared preset without .anti-slop.json overrides."
+          exit 1
+        fi
         flags=(--format github)
         if [[ -n "$BASE_REF" ]]; then flags+=("--base=$BASE_REF"); fi
         if [[ -n "$PRESET" ]]; then flags+=("--preset=$PRESET"); fi

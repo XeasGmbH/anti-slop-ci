@@ -38,9 +38,9 @@ Maintainers start a release by pushing a version tag. A merge to `main` runs the
 1. In a pull request, run `npm version patch --no-git-tag-version --ignore-scripts` for a patch release. Choose `minor` or `major` when appropriate. Commit both `package.json` and `package-lock.json`.
 2. After merging, check that [Quality](https://github.com/XeasGmbH/anti-slop-ci/actions/workflows/ci.yml) passed for the exact commit. Fetch `main` and check out that commit.
 3. Create a lightweight tag matching the version in the manifest. For example, for version 1.2.3 run `git tag v1.2.3` followed by `git push origin v1.2.3`. Never move a published version tag.
-4. Follow the [Release run](https://github.com/XeasGmbH/anti-slop-ci/actions/workflows/release.yml). Check that the release assets include the package and `SHA256SUMS`. Once npm finishes processing, verify the version with `npm view anti-slop-ci@1.2.3 version`, substituting your version.
+4. Follow the [Release run](https://github.com/XeasGmbH/anti-slop-ci/actions/workflows/release.yml). Check that the release assets include both packages and `SHA256SUMS`. Once npm finishes processing, verify the version with `npm view anti-slop-ci@1.2.3 version`, substituting your version.
 
-The [release workflow](.github/workflows/release.yml) checks the version and confirms the tagged commit is on `main`. It runs the [same checks as pull requests](.github/workflows/ci.yml) on Node.js 22.13 and 24. The workflow tests the packed CLI in an isolated project, publishes the archive and checksum on GitHub, advances the major Action tag and sends the same archive to npm with provenance.
+The [release workflow](.github/workflows/release.yml) checks the version and confirms the tagged commit is on `main`. It runs the [same checks as pull requests](.github/workflows/ci.yml) on Node.js 22.13 and 24. The workflow tests the CLI and the standalone comparison API in isolated projects. It attaches both archives and their checksums to the GitHub release, advances the major Action tag and publishes the CLI package to npm with provenance.
 
 ### If publishing fails
 

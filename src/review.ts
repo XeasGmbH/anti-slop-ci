@@ -1,9 +1,13 @@
 import { diffPaths, git, readBlobs } from "./git.ts";
-import { regressions, type Metric } from "./findings.ts";
+import { regressions, type Metric } from "./metrics.ts";
 
 export { parseChangedPaths } from "./git.ts";
-export { regressions as findRegressions, type Metric } from "./findings.ts";
-export { lineCounts, lintMeasurements } from "./metrics.ts";
+export {
+  regressions as findRegressions,
+  type Metric,
+  lineCounts,
+  lintMeasurements,
+} from "./metrics.ts";
 
 interface Fingerprint {
   key: string;

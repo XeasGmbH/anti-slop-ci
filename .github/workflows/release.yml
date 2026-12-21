@@ -63,7 +63,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: package
-      - name: Release the verified tarball and advance the Action tag
+      - name: Release the verified packages and advance the Action tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -71,10 +71,9 @@ jobs:
           sha256sum --check SHA256SUMS
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release download "$GITHUB_REF_NAME" --dir published --pattern '*.tgz'
-            cmp anti-slop-ci-*.tgz published/anti-slop-ci-*.tgz
+            (cd published && sha256sum --check ../SHA256SUMS)
           else
-            package="anti-slop-ci-${GITHUB_REF_NAME#v}.tgz"
-            gh release create "$GITHUB_REF_NAME" "$package" SHA256SUMS \
+            gh release create "$GITHUB_REF_NAME" anti-slop-ci-*.tgz anti-slop-review-*.tgz SHA256SUMS \
               --verify-tag --title "Anti-Slop CI $GITHUB_REF_NAME" \
               --generate-notes \
               --notes "## Check your changes
