@@ -3,7 +3,7 @@
 Use the [quick start](../README.md) to run the scanner directly, or install the release in your project to keep it in your lockfile.
 
 ```sh
-npm install --save-dev https://github.com/XeasGmbH/anti-slop-ci/releases/download/v1.0.1/anti-slop-ci-1.0.1.tgz
+npm install --save-dev https://github.com/XeasGmbH/anti-slop-ci/releases/download/v1.0.0/anti-slop-ci-1.0.0.tgz
 npx anti-slop-ci --base origin/main --format json
 ```
 
