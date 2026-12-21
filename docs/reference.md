@@ -27,6 +27,7 @@ npx anti-slop-ci --base origin/main --format json
 | --- | --- | --- |
 | `--base <ref>` | `base` | Compare with a target branch or commit. The action defaults to the PR base SHA. |
 | `--preset standard` or `--preset strict` | `preset` | Override the preset from the config file. Individual rule settings still apply. |
+| — | `allow-config: 'false'` | Fail if the checkout contains a root `.anti-slop.json`. Use this with `preset: strict` to prevent per-project overrides. |
 | `--format-check` | `format-check: 'true'` | Require Oxfmt defaults. |
 | `--format text` | — | Print findings and a summary. This is the CLI default. |
 | `--format json` | — | Print one report for another tool to read. |
@@ -172,7 +173,9 @@ for (const item of findings) {
 process.exitCode = findings.length ? 1 : 0;
 ```
 
-Unlike the working-tree CLI, `reviewChanges` compares the supplied commit directly with the committed `HEAD`. On a GitHub pull request merge commit, pass the target SHA as `base`. To compare from the branch point instead, pass the output of `git merge-base origin/main HEAD`. Both commits must be available locally.
+If the Action already runs the scanner, you can install only the comparison API. Open the [latest release](https://github.com/XeasGmbH/anti-slop-ci/releases/latest), copy the link to `anti-slop-review-<version>.tgz` and run `npm install --save-dev <link>`. Import from `anti-slop-review` in the example above. This package has no dependencies or CLI. Commit your lockfile to pin the archive and its integrity hash.
+
+Unlike the working-tree CLI, `reviewChanges` compares the supplied commit directly with the committed `HEAD`. On a GitHub pull request merge commit, pass `HEAD^1` as `base` to compare against the target commit GitHub tested. To compare from the branch point instead, pass the output of `git merge-base origin/main HEAD`. Both commits must be available locally.
 
 - `inspect` runs synchronously on the selected files in each revision. Return an array under `findings`. Give each finding a stable string `key` and a positive numeric `amount`. Use 1 for a yes/no check. Matching runs separately per file, follows renames and pairs the highest amounts first.
 - The result contains `findings`, a set of selected current paths in `changedPaths`, the total Git path count in `changedCount` and an array of growing groups in `duplicates`. You decide which findings should fail CI.

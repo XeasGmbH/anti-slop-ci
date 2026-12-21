@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { Settings } from "./config.ts";
 import { listFiles } from "./files.ts";
-import { publicFinding, regressions, type Measurement } from "./findings.ts";
+import { publicFinding, type Measurement } from "./findings.ts";
+import { regressions } from "./metrics.ts";
 import { inspect } from "./inspect.ts";
 import { Batch, isTest } from "./lint.ts";
 import { duplicates, type Implementation } from "./reuse.ts";

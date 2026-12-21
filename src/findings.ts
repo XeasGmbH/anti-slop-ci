@@ -47,29 +47,6 @@ export class Report {
   }
 }
 
-export interface Metric {
-  key: string;
-  amount: number;
-}
-
-function byMagnitude<T extends Metric>(entries: readonly T[]) {
-  return entries.toSorted((a, b) => b.amount - a.amount);
-}
-
-export function regressions<T extends Metric>(before: readonly T[], after: readonly T[]) {
-  const previous = Map.groupBy(byMagnitude(before), (item) => item.key);
-  const hits: T[] = [];
-  for (const [key, group] of Map.groupBy(byMagnitude(after), (item) => item.key)) {
-    const baseline = previous.get(key);
-    group.forEach((finding, index) => {
-      if (finding.amount > (baseline?.[index]?.amount ?? 0)) {
-        hits.push(finding);
-      }
-    });
-  }
-  return hits;
-}
-
 export function publicFinding({
   path,
   line,

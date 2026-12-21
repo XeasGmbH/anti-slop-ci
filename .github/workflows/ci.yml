@@ -45,4 +45,5 @@ jobs:
           if-no-files-found: error
           path: |
             anti-slop-ci-*.tgz
+            anti-slop-review-*.tgz
             SHA256SUMS
