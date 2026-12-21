@@ -1,36 +1,50 @@
-# Contributing
+# Contributing to Anti-Slop CI
 
-Run `npm ci --ignore-scripts` with Node.js 24 and Git. Use `npm run format`, `npm test` and `npm run check` before opening a pull request.
+## Reproduce a problem
 
-Keep diagnostics specific, reproducible and actionable. For a built-in Oxlint rule, add the rule ID and severity to `src/rules.ts` and a real failing example to `tests/cases.json`. The suite compares every expected rule and severity with the native scanner output. Include a passing example for unusual syntax. For custom checks, cover the boundary value and the first failing value, then test both directions of the Git comparison.
+[Open an issue](https://github.com/XeasGmbH/anti-slop-ci/issues) with the smallest example you can share, the command you ran, the expected result and the actual output. Include `node --version`, `git --version` and `npx anti-slop-ci --version`. For a comparison issue, show the code before and after the edit. Keep customer code, credentials and private paths out of examples and logs.
 
-Run `npm run benchmark` on performance-sensitive changes. Compare several runs on the same host and include Node.js and Git versions. Keep private customer code out of fixtures and reports.
+## Run the checks locally
 
-## Releasing
-
-Use a lightweight version tag on a green commit from main. Set the version in both package files before merging. For example, for version 1.1.0, push the tag with `git tag v1.1.0 && git push origin v1.1.0`.
-
-[Release](.github/workflows/release.yml) checks the tag against the package version, then calls the same [Quality workflow](.github/workflows/ci.yml) used by pull requests. The packaged CLI checks the full repository on Node.js 22.13 and 24. The local Action checks the pull request diff or the full release tag in strict mode with formatting enabled. Both jobs must pass before publication.
-
-The workflow publishes that tarball and its SHA-256 checksum on GitHub and advances the matching major Action tag. After npm registration it publishes the same tarball to npm using OIDC. To retry a failed job, rerun it from GitHub Actions. Never reuse a released version number.
-
-### First npm release
-
-When npm returns 404 for the package, the workflow creates the GitHub release and skips the registry upload. A maintainer can claim the package by publishing the verified asset from a clean directory. Use the npm account that should own the package. Complete any sign-in and two-factor prompts directly with npm.
+Use Git and Node.js 24. From the repository root, install the locked dependencies and run the test suite.
 
 ```sh
-gh release download v1.0.1 --repo XeasGmbH/anti-slop-ci
-sha256sum --check SHA256SUMS
-npm login
-npm publish ./anti-slop-ci-1.0.1.tgz --access public --ignore-scripts
+npm ci --ignore-scripts
+npm test
 ```
 
-### Trusted publishing
-
-Before the next release, protect the GitHub environment named `npm` and authorize the release workflow in npm. With a current npm CLI the maintainer can run the following command.
+The test command compiles the CLI into `dist/`. Use it to try a change before opening a pull request.
 
 ```sh
-npm trust github anti-slop-ci --repo XeasGmbH/anti-slop-ci --file release.yml --env npm --allow-publish
+node dist/cli.js --base HEAD
+npm run check
 ```
 
-[Trusted publisher configurations](https://docs.npmjs.com/trusted-publishers/) expire if the first successful OIDC publish does not happen within two days. Set this up when the next version is ready. No npm token is needed in GitHub secrets.
+The second command checks the whole project with strict rules and formatting enabled. If formatting fails, `npm run format` rewrites source and test files. Review the diff and run the checks again.
+
+## Change a rule
+
+1. Reproduce the problem with a failing example. Include a passing example if similar code should stay valid.
+2. For an Oxlint rule, add the rule ID and severity to [the catalog](src/rules.ts) and an example to [the test cases](tests/cases.json). The suite compares rule IDs and severities with the scanner output.
+3. For a custom limit, test the boundary and the first value over it. In a Git comparison, verify that making the problem worse fails and improving it passes.
+4. Write a diagnostic that tells the reader what to change. Update the [reference](docs/reference.md) when a default or option changes.
+
+For performance changes, run `npm run benchmark` several times on the same machine. Include the Node.js and Git versions with your results.
+
+## Publish a release
+
+Maintainers start a release by pushing a version tag. A merge to `main` runs the quality checks only.
+
+1. In a pull request, run `npm version patch --no-git-tag-version --ignore-scripts` for a patch release. Choose `minor` or `major` when appropriate. Commit both `package.json` and `package-lock.json`.
+2. After merging, check that [Quality](https://github.com/XeasGmbH/anti-slop-ci/actions/workflows/ci.yml) passed for the exact commit. Fetch `main` and check out that commit.
+3. Create a lightweight tag matching the version in the manifest. For example, for version 1.2.3 run `git tag v1.2.3` followed by `git push origin v1.2.3`. Never move a published version tag.
+4. Follow the [Release run](https://github.com/XeasGmbH/anti-slop-ci/actions/workflows/release.yml). Check that the release assets include the package and `SHA256SUMS`. Once npm finishes processing, verify the version with `npm view anti-slop-ci@1.2.3 version`, substituting your version.
+
+The [release workflow](.github/workflows/release.yml) checks the version and confirms the tagged commit is on `main`. It runs the [same checks as pull requests](.github/workflows/ci.yml) on Node.js 22.13 and 24. The workflow tests the packed CLI in an isolated project, publishes the archive and checksum on GitHub, advances the major Action tag and sends the same archive to npm with provenance.
+
+### If publishing fails
+
+- **Validation fails.** Check the tag, both version fields and the commit's history on `main`. Fix the cause before creating a new release.
+- **npm reports `ENEEDAUTH`.** Check the trusted publisher for `anti-slop-ci`. It must match repository `XeasGmbH/anti-slop-ci`, file `release.yml`, environment `npm` and direct publishing permission. The GitHub environment allows version tags matching `v*.*.*`. The npm job needs `id-token: write`. [How npm trusted publishing works](https://docs.npmjs.com/trusted-publishers/).
+- **GitHub succeeded but npm failed.** Check whether the version already exists on npm. If the upload failed, fix the cause and choose **Re-run failed jobs** on the original release run. This reuses the tested archive.
+- **npm accepted the upload but the version is missing.** Registry processing can take a few minutes. Check the exact version again before retrying. To verify the download, compare its SHA-256 digest with the release's `SHA256SUMS`.

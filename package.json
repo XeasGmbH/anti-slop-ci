@@ -1,7 +1,11 @@
 {
   "name": "anti-slop-ci",
-  "version": "1.0.1",
-  "description": "Catch new JavaScript and TypeScript quality regressions without uploading code.",
+  "version": "1.0.2",
+  "description": "Catch new JavaScript and TypeScript errors before you merge. Run locally or in GitHub Actions without uploading source code.",
+  "homepage": "https://github.com/XeasGmbH/anti-slop-ci#readme",
+  "bugs": {
+    "url": "https://github.com/XeasGmbH/anti-slop-ci/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

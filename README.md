@@ -1,52 +1,52 @@
 # Anti-Slop CI
 
-Anti-Slop CI checks JavaScript and TypeScript for problems like unused code, duplicate functions and tests accidentally left on `test.only`.
+Catch new problems in JavaScript and TypeScript before you merge. Anti-Slop CI spots mistakes such as a forgotten `test.only`, an unused variable or a function copied from another file. It runs locally or on your GitHub runner. Your source code stays there.
 
-Run it [in your terminal](#check-your-work-locally) before you push, or [on GitHub](#check-every-pull-request) whenever someone updates a pull request. **On pull requests, only new or worsening errors fail the check.** You can turn it on today without cleaning up the whole codebase first.
+**Already have a backlog?** With a comparison branch, the check fails only when you introduce an error or make an existing one worse. For example, the default limit is 50 non-empty lines per function. Shortening a 90-line function to 65 passes that rule. Growing it to 91 fails.
 
-## Check your work locally
+[Check a pull request](#check-every-pull-request) · [Configure rules](#choose-your-rules) · [CLI reference](https://github.com/XeasGmbH/anti-slop-ci/blob/main/docs/reference.md) · [Troubleshooting](https://github.com/XeasGmbH/anti-slop-ci/blob/main/docs/reference.md#troubleshooting)
 
-Open a terminal in **your project's root directory**, where the `.git` folder lives. Use Git and npm with Node.js 24 or newer. Node.js 22 also works from 22.13 onward.
+## Try it locally
 
-Run this before you commit. You don't need to clone Anti-Slop CI or add it to your project.
+Use Node.js 24 or newer, or Node.js 22.13+ on the 22.x line. Open a terminal in your project's root directory. To check **what you have changed since your last commit**, run
 
 ```sh
 npx anti-slop-ci --base HEAD
 ```
 
-`npx` downloads the scanner. It reads your files locally and leaves them unchanged. No source code is uploaded.
+On the first run, npm may ask to install the scanner. It reads your files without changing them. Choose the command that fits your work.
 
-| When | Arguments for `npx anti-slop-ci` | What gets checked |
-| --- | --- | --- |
-| Before a commit | `--base HEAD` | Staged and unstaged changes, plus new files Git doesn't ignore |
-| Before opening a pull request | `--base origin/main` | All changes since your branch split from `main`, including local edits |
-| For a project-wide report | No arguments | All supported files, including existing problems |
+| I want to check… | Command |
+| --- | --- |
+| Staged, unstaged and new files before committing | `npx anti-slop-ci --base HEAD` |
+| My entire branch, including local edits | `npx anti-slop-ci --base origin/main` |
+| All supported files, including existing issues | `npx anti-slop-ci` |
 
-If your pull request targets another branch, use its name, for example `--base origin/develop`. Run `git fetch origin` first to update your local copy of the target branch.
+For a branch check, run `git fetch origin` first. Replace `origin/main` with your pull request's target branch if it differs. A full scan works outside Git too.
 
-### What a failure looks like
+**Seeing `0 files checked`?** After a commit, `HEAD` already includes your changes. Compare with `origin/main` to include those commits.
 
-Suppose you ran one test while debugging and forgot to remove `.only`. The scanner prints the file, line, column and rule.
+## Fix a failing check
+
+Suppose you ran one test while debugging and left `.only` in the file.
 
 ```text
-error  tests/cart.test.ts:3:1  no-only
+error  tests/cart.test.ts:1:1  no-only
   Remove .only so the full test suite runs.
 ```
 
-Open `tests/cart.test.ts` at line 3, make this change and rerun the same command.
+Open `tests/cart.test.ts` at line 1, column 1. Remove `.only` so your test runner can run the other tests too.
 
 ```diff
 -test.only("applies the discount", () => {
 +test("applies the discount", () => {
 ```
 
-An **error** fails the check. A **warning** lets it pass.
-
-**Got `0 files checked` after committing?** The changes are already in `HEAD`. Use `--base origin/main` to include your commits.
+Run the same check again. **Errors** fail the check. **Warnings** let it pass. The summary counts existing findings that the comparison ignored.
 
 ## Check every pull request
 
-Create **`.github/workflows/quality.yml` in your repository** and commit it. GitHub runs this workflow when a pull request opens, reopens or receives new commits.
+Save this as `.github/workflows/quality.yml` in your repository and commit it. The Action sets up Node.js, installs its own dependencies and compares the pull request with its target branch.
 
 ```yaml
 name: Code quality
@@ -67,28 +67,15 @@ jobs:
       - uses: XeasGmbH/anti-slop-ci@v1
 ```
 
-The Action installs the scanner and compares the pull request with its target branch. `fetch-depth: 0` gives it the Git history needed for that comparison. If your existing workflow already checks out the PR head with full history, add just the last step.
+Already checking out the pull request's head commit with full history? Add just the last step. Keep `fetch-depth: 0` so Git can find where the branches split.
 
-Open the pull request's **Checks** tab to see the result. GitHub also marks affected lines in **Files changed**. To prevent merging after a failure, make **Anti-Slop CI** a required status check in the target branch's ruleset.
+Open **Checks → Anti-Slop CI** on the pull request. GitHub annotates affected lines in **Files changed**. To block merges on failure, make this check required in the target branch's ruleset.
 
-## What counts as a new problem?
+## Choose your rules
 
-Take a function that already exceeds the default limit of 50 non-empty lines. Here's what happens when you edit it on a branch.
+The default preset catches issues such as unreachable code and explicit TypeScript `any`. It warns about possible duplicates with renamed variables. Run `npx anti-slop-ci --list-rules` to see the active rules and limits.
 
-| Change | Result for this rule |
-| --- | --- |
-| Shorten it from 90 lines to 65 | Pass |
-| Change its logic and keep it at 90 lines | Pass |
-| Grow it from 90 lines to 91 | Fail |
-| Add a new 65-line function | Fail |
-
-The same comparison applies to file size and complexity. If you copy a function, the report can point to the original even when it's in an unchanged file.
-
-## Adjust the rules
-
-Start with the defaults. For example, explicit TypeScript `any`, unreachable code and unused variables are errors. A possible duplicate with renamed variables is a warning.
-
-The `strict` preset turns warnings into errors and flags code comments. To keep comments and enforce the other strict rules, create **`.anti-slop.json` in the project root**. The CLI and GitHub Action both read it.
+The `strict` preset promotes warnings to errors and flags code comments. If your team wants strict checks while keeping comments, save this as `.anti-slop.json` in the project root. Both the CLI and the Action read it.
 
 ```json
 {
@@ -99,10 +86,10 @@ The `strict` preset turns warnings into errors and flags code comments. To keep 
 }
 ```
 
-Formatting is optional in both presets. Enable it with `--format-check` locally or `format-check: 'true'` under the Action's `with` block.
+Formatting is optional. Add `--format-check` locally or set `format-check: 'true'` in the Action's `with` block. [See the options, file exclusions and examples](https://github.com/XeasGmbH/anti-slop-ci/blob/main/docs/reference.md).
 
-## What it covers
+## What gets checked?
 
-JavaScript, TypeScript, JSX and TSX get the full set of checks. Vue, Svelte and Astro files get Oxlint checks on their scripts. The scanner reads code without running it. Keep your tests and type checker in CI.
+JavaScript, JSX, TypeScript and TSX get the full set of checks. Vue, Svelte and Astro files get Oxlint checks on their scripts. The scanner reads code without running it. Keep your tests and type checker in CI.
 
-[Rule limits, ignore patterns and CLI options](https://github.com/XeasGmbH/anti-slop-ci/blob/main/docs/reference.md) · [Example violations](https://github.com/XeasGmbH/anti-slop-ci/blob/main/tests/cases.json) · [Contributing](https://github.com/XeasGmbH/anti-slop-ci/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/XeasGmbH/anti-slop-ci/blob/main/LICENSE)
+[GitHub Marketplace](https://github.com/marketplace/actions/anti-slop-ci) · [npm](https://www.npmjs.com/package/anti-slop-ci) · [Report an issue](https://github.com/XeasGmbH/anti-slop-ci/issues) · [Contributing](https://github.com/XeasGmbH/anti-slop-ci/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/XeasGmbH/anti-slop-ci/blob/main/LICENSE)

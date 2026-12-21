@@ -1,19 +1,49 @@
-# CLI and Action reference
+# CLI and GitHub Action reference
 
-Use the [quick start](../README.md) to run the scanner directly, or install the release in your project to keep it in your lockfile.
+[Quick start](../README.md) · [Options](#options) · [Configuration](#configuration) · [Exit codes](#exit-codes) · [Troubleshooting](#troubleshooting)
+
+## Pick a comparison
+
+Run commands from the root of your Git repository. The scanner uses the files on disk, including edits you have not staged and new files that Git does not ignore.
+
+| Goal | Command | What it compares |
+| --- | --- | --- |
+| Check before committing | `npx anti-slop-ci --base HEAD` | Working tree against the last commit |
+| Review a branch | `npx anti-slop-ci --base origin/main` | Working tree against the common ancestor of your branch and `origin/main` |
+| Audit a project | `npx anti-slop-ci` | All supported files in the current directory, including old findings |
+
+Before a branch check, run `git fetch origin`. Substitute your actual target, such as `origin/develop`. A full scan works outside Git too.
+
+For repeatable local runs, install the scanner in the project and commit the updated manifest and lockfile.
 
 ```sh
 npm install --save-dev anti-slop-ci
 npx anti-slop-ci --base origin/main --format json
 ```
 
+## Options
+
 | CLI | Action input | Effect |
 | --- | --- | --- |
 | `--base <ref>` | `base` | Compare with a target branch or commit. The action defaults to the PR base SHA. |
-| `--preset strict` | `preset: strict` | Promote warnings and enable the comments rule. |
+| `--preset standard` or `--preset strict` | `preset` | Override the preset from the config file. Individual rule settings still apply. |
 | `--format-check` | `format-check: 'true'` | Require Oxfmt defaults. |
-| `--format json` | — | Emit one JSON report. The action uses `github`. |
+| `--format text` | — | Print findings and a summary. This is the CLI default. |
+| `--format json` | — | Print one report for another tool to read. |
+| `--format github` | — | Emit GitHub annotations. The Action uses this automatically. |
 | `--list-rules` | — | Show effective levels and numeric limits without scanning. |
+| `--version` or `--help` | — | Print the installed version or usage examples. |
+
+### GitHub Actions
+
+Start with the [complete workflow](../README.md#check-every-pull-request). To require strict checks and formatting, replace the scanner step with this one.
+
+```yaml
+- uses: XeasGmbH/anti-slop-ci@v1
+  with:
+    preset: strict
+    format-check: 'true'
+```
 
 For a reproducible GitHub Actions setup, use a reviewed commit SHA instead of the moving `v1` tag. The action uses Node.js 24 and Bash. On events other than pull requests it checks the full tree unless you specify a base.
 
@@ -21,7 +51,7 @@ For a reproducible GitHub Actions setup, use a reviewed commit SHA instead of th
 
 - **Full scan** checks the current directory. In Git this includes tracked files and non-ignored untracked files. Outside Git it walks the directory tree.
 - **Diff scan** compares the working tree against the common ancestor of `HEAD` and `--base`. It covers committed, staged, unstaged and untracked changes. Stage moves with `git mv` for rename detection. A missing ref or shallow history without a merge base is an error.
-- **Existing debt** is matched within a file by rule and scope, allowing line shifts. Repeated findings are paired from largest to smallest. Counts and numeric limits can stay the same or improve. Renaming a function can change its identity. The ignored count includes matched findings on checked files.
+- **Existing findings** are matched within a file by rule and scope. Moving a function down a few lines generally preserves the match. Renaming it can change the match. The scanner pairs repeated findings from largest to smallest and reports new findings and increases.
 - **Duplicate detection** compares top-level function bodies of at least 12 syntax nodes, ignoring source positions and comments. A second comparison normalizes local bindings. The check reports growth in a duplicate group. Unchanged files can be read to find the original. Only changed files and their baselines are sent to Oxlint in diff mode.
 - **Formatting** is opt-in. Oxfmt checks its defaults without writing files. A formatting violation counts once per file, so an already unformatted file is tolerated in diff mode.
 
@@ -29,7 +59,7 @@ The scanner reads source as data. It runs one Oxlint batch on temporary local co
 
 ## Rules and presets
 
-The standard preset has 125 errors and 54 warnings. Strict promotes warnings to errors and rejects code comments. Formatting remains opt-in. Run `anti-slop-ci --list-rules` for effective levels and limits. [Executable examples](../tests/cases.json) cover every rule in the built-in [Oxlint catalog](../src/rules.ts).
+The default preset is `standard`. Use `strict` to promote warnings to errors and flag code comments. Formatting starts off in both presets. Run `npx anti-slop-ci --list-rules` to see the active rules and limits. See [examples for the built-in Oxlint rules](../tests/cases.json) and [the rule catalog](../src/rules.ts).
 
 | Configurable limit | Default |
 | --- | ---: |
@@ -40,7 +70,7 @@ The standard preset has 125 errors and 54 warnings. Strict promotes warnings to 
 | `max-expression-depth` | 6 nested operations on a line |
 | `max-regex-length` | 64 pattern characters in a regex literal |
 
-### Configuration
+## Configuration
 
 No configuration is required. To change the defaults, create `.anti-slop.json` at the scan root.
 
@@ -58,21 +88,63 @@ No configuration is required. To change the defaults, create `.anti-slop.json` a
 }
 ```
 
-Set a rule to `error`, `warn` or `off`, or set a limit above to a positive integer. The CLI preset overrides the configured preset. Explicit rule overrides then apply. `--format-check` always enables blocking format checks. Ignore patterns are scan-root-relative globs using `/`.
+This example keeps comments, lowers two size limits, treats similar functions as warnings and checks formatting.
 
-### Coverage and limits
+1. A CLI or Action preset takes precedence over the file's preset.
+2. Each entry under `rules` overrides that preset. Use `error` to fail the check, `warn` to report without failing or `off` to disable a rule. A positive integer changes a limit without changing its severity.
+3. `--format-check` always makes formatting errors blocking.
+
+Use forward slashes in ignore patterns. Paths start at the scan root. For example, `generated/**` skips the top-level generated folder, while `**/vendor/**` matches vendor folders at any depth. Negation and brace expansion are disabled.
+
+## Coverage and exclusions
 
 - Full checks run on JS, JSX, TS, TSX, MJS, CJS, MTS and CTS. They work with backend services, browser apps, CLI tools, libraries and frameworks. Vue, Svelte and Astro files receive Oxlint script checks. Component templates and framework builds are outside the scanner.
 - Tests and fixtures skip production size, complexity and duplicate checks. The scanner skips build outputs, dependencies, declarations, minified files, `*.generated.*` and symlinks.
 - `tsconfig.json` and `tsconfig.*.json` accept JSONC. The check flags explicit `strict: false` and missing strict mode in standalone configs. It does not resolve inherited settings. Run your own typechecker and tests alongside the scanner.
 - Checks use syntax and scoped heuristics. They can miss equivalent implementations or flag intentional similarities. Projects using different conventions can tune individual rules.
 
-## Automation
+## Read the report
 
-`--format text` is the default. `--format github` emits annotations. `--format json` prints `scanned`, `ignored`, `errors`, `warnings` and a `findings` array. Every finding has a path, one-based line and column, rule, severity and message.
+Use `--format json` to process results in a script. For example, a scan of two files with a focused test can return this report.
+
+```json
+{
+  "scanned": 2,
+  "ignored": 0,
+  "errors": 1,
+  "warnings": 0,
+  "findings": [
+    {
+      "path": "tests/cart.test.ts",
+      "line": 1,
+      "column": 1,
+      "rule": "no-only",
+      "severity": "error",
+      "message": "Remove .only so the full test suite runs."
+    }
+  ]
+}
+```
+
+Lines and columns start at 1. Severity is `error` or `warn`. The `ignored` count refers to existing findings matched on checked files. Files excluded by ignore patterns do not contribute to it.
+
+### Exit codes
 
 | Exit code | Meaning |
 | ---: | --- |
 | 0 | No blocking findings |
 | 1 | At least one blocking finding |
 | 2 | Invalid configuration, parsing failure, unavailable baseline or tool error |
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| `0 files checked` after a commit | Compare with the target branch instead of `HEAD`. Check file extensions and exclusions. |
+| `Cannot compare with origin/main` | Run `git fetch origin` and check the branch name with `git branch -r`. In Actions, set `fetch-depth: 0`. |
+| `Run --base from the root` | Use `git rev-parse --show-toplevel` to locate the root. Outside Git, omit `--base`. |
+| `Unknown rule` or `Invalid value` | Check the spelling and value in `.anti-slop.json`. Use a positive integer only for a rule in the limits table. |
+| CI and local results differ | Compare the target branch, checkout, installed version, preset and formatting options. Local edits count too. |
+| A script cannot read the JSON report | Check the exit code. For code 2, read the diagnostic on standard error. |
+
+[Report a problem](https://github.com/XeasGmbH/anti-slop-ci/issues) with a small example, the command, and the versions from `node --version` and `npx anti-slop-ci --version`. Remove private code and credentials first.
