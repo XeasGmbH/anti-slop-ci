@@ -1,0 +1,33 @@
+name: Quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22.13.0, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node dist/cli.js --preset strict --format-check
+      - run: npm pack --ignore-scripts
+      - if: matrix.node == 24
+        run: node tests/benchmark.mjs
+      - if: matrix.node == 24
+        uses: ./
+        with:
+          preset: strict
+          format-check: 'true'

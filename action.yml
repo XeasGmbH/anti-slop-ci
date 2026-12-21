@@ -1,0 +1,38 @@
+name: Anti-Slop CI
+description: Detect JavaScript and TypeScript quality regressions without uploading code.
+branding:
+  icon: check-circle
+  color: green
+inputs:
+  base:
+    description: Git ref to compare with. Defaults to the PR base SHA or a full scan.
+    default: ${{ github.event.pull_request.base.sha || '' }}
+  preset:
+    description: Override the repository preset with standard or strict.
+    default: ''
+  format-check:
+    description: Check Oxfmt default formatting without writing files.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      with:
+        node-version: '24'
+        package-manager-cache: false
+    - name: Install pinned scanner dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --omit=dev --ignore-scripts --no-fund --no-audit
+    - name: Scan the checkout
+      shell: bash
+      env:
+        BASE_REF: ${{ inputs.base }}
+        PRESET: ${{ inputs.preset }}
+        FORMAT_CHECK: ${{ inputs.format-check }}
+      run: |
+        flags=(--format github)
+        if [[ -n "$BASE_REF" ]]; then flags+=("--base=$BASE_REF"); fi
+        if [[ -n "$PRESET" ]]; then flags+=("--preset=$PRESET"); fi
+        if [[ "$FORMAT_CHECK" == true ]]; then flags+=(--format-check); fi
+        node "$GITHUB_ACTION_PATH/src/cli.ts" "${flags[@]}"

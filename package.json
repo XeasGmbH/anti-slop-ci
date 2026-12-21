@@ -1,0 +1,38 @@
+{
+  "name": "anti-slop-ci",
+  "version": "1.0.0",
+  "description": "Catch new JavaScript and TypeScript quality regressions without uploading code.",
+  "license": "MIT",
+  "repository": "github:XeasGmbH/anti-slop-ci",
+  "bin": {
+    "anti-slop-ci": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc --noCheck",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "check": "node --experimental-strip-types src/cli.ts --preset strict --format-check",
+    "benchmark": "npm run build && node tests/benchmark.mjs",
+    "format": "oxfmt --write src tests package.json tsconfig.json"
+  },
+  "dependencies": {
+    "@typescript-eslint/scope-manager": "8.76.0",
+    "@typescript-eslint/types": "8.76.0",
+    "jsonc-parser": "3.3.1",
+    "minimatch": "11.0.19",
+    "oxc-parser": "0.163.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  }
+}
