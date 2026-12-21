@@ -1,25 +1,116 @@
-name: Publish
+name: Release
+
 on:
+  push:
+    tags: ['v*.*.*']
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      npm_ready: ${{ steps.registry.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify the tag, version and branch
+        run: |
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Select a release tag, for example v1.0.0"
+            exit 1
+          }
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          git merge-base --is-ancestor HEAD origin/main
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node dist/cli.js --preset strict --format-check
+      - name: Test the actual package in an empty project
+        run: bash scripts/test-package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: package
+          if-no-files-found: error
+          path: |
+            anti-slop-ci-*.tgz
+            SHA256SUMS
+      - name: Check npm registration
+        id: registry
+        run: |
+          status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' https://registry.npmjs.org/anti-slop-ci)
+          case "$status" in
+            200) echo 'ready=true' >> "$GITHUB_OUTPUT" ;;
+            404) echo 'First publish required. See CONTRIBUTING.md for npm setup.' >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "::error::npm registry returned HTTP $status"; exit 1 ;;
+          esac
+
+  github:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: package
+      - name: Release the verified tarball and advance the Action tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release download "$GITHUB_REF_NAME" --dir published --pattern '*.tgz'
+            cmp anti-slop-ci-*.tgz published/anti-slop-ci-*.tgz
+          else
+            package="anti-slop-ci-${GITHUB_REF_NAME#v}.tgz"
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$package"
+            gh release create "$GITHUB_REF_NAME" "$package" SHA256SUMS \
+              --verify-tag --title "Anti-Slop CI $GITHUB_REF_NAME" \
+              --notes "Run from a project root with Node.js 22.13 or 24+.
+
+          ~~~sh
+          npx --yes $url --base origin/main
+          ~~~
+
+          Omit the base argument to check the whole project."
+          fi
+          major="${GITHUB_REF_NAME%%.*}"
+          if gh api "repos/$GH_REPO/git/ref/tags/$major" --silent; then
+            gh api "repos/$GH_REPO/git/refs/tags/$major" -X PATCH -f sha="$GITHUB_SHA" -F force=false
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$major" -f sha="$GITHUB_SHA"
+          fi
+
+  npm:
+    needs: [package, github]
+    if: needs.package.outputs.npm_ready == 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
-          registry-url: https://registry.npmjs.org
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: node dist/cli.js --preset strict --format-check
-      - run: npm publish --access public --provenance --ignore-scripts
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: package
+      - name: Publish with npm trusted publishing
+        run: |
+          sha256sum --check SHA256SUMS
+          npm publish ./anti-slop-ci-*.tgz --ignore-scripts --access public --provenance

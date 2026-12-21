@@ -23,7 +23,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: node dist/cli.js --preset strict --format-check
-      - run: npm pack --ignore-scripts
+      - run: bash scripts/test-package.sh
       - if: matrix.node == 24
         run: node tests/benchmark.mjs
       - if: matrix.node == 24

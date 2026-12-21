@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "description": "Catch new JavaScript and TypeScript quality regressions without uploading code.",
   "license": "MIT",
-  "repository": "github:XeasGmbH/anti-slop-ci",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/XeasGmbH/anti-slop-ci.git"
+  },
   "bin": {
     "anti-slop-ci": "dist/cli.js"
   },
