@@ -10,7 +10,7 @@ Run `npm run benchmark` on performance-sensitive changes. Compare several runs o
 
 Use a lightweight version tag on a green commit from main. Set the version in both package files before merging. For example, for version 1.1.0, push the tag with `git tag v1.1.0 && git push origin v1.1.0`.
 
-[Release](.github/workflows/release.yml) checks the tag against the package version, runs the test suite and the strict scan, then installs the tarball in a temporary project. A clean file must pass. A file with a debugger statement must fail with the right rule.
+[Release](.github/workflows/release.yml) checks the tag against the package version, then calls the same [Quality workflow](.github/workflows/ci.yml) used by pull requests. The packaged CLI checks the full repository on Node.js 22.13 and 24. The local Action checks the pull request diff or the full release tag in strict mode with formatting enabled. Both jobs must pass before publication.
 
 The workflow publishes that tarball and its SHA-256 checksum on GitHub and advances the matching major Action tag. After npm registration it publishes the same tarball to npm using OIDC. To retry a failed job, rerun it from GitHub Actions. Never reuse a released version number.
 
@@ -19,10 +19,10 @@ The workflow publishes that tarball and its SHA-256 checksum on GitHub and advan
 When npm returns 404 for the package, the workflow creates the GitHub release and skips the registry upload. A maintainer can claim the package by publishing the verified asset from a clean directory. Use the npm account that should own the package. Complete any sign-in and two-factor prompts directly with npm.
 
 ```sh
-gh release download v1.0.0 --repo XeasGmbH/anti-slop-ci
+gh release download v1.0.1 --repo XeasGmbH/anti-slop-ci
 sha256sum --check SHA256SUMS
 npm login
-npm publish ./anti-slop-ci-1.0.0.tgz --access public --ignore-scripts
+npm publish ./anti-slop-ci-1.0.1.tgz --access public --ignore-scripts
 ```
 
 ### Trusted publishing

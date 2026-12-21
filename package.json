@@ -1,6 +1,6 @@
 {
   "name": "anti-slop-ci",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Catch new JavaScript and TypeScript quality regressions without uploading code.",
   "license": "MIT",
   "repository": {

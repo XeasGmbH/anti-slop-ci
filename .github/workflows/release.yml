@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  package:
+  validate:
     runs-on: ubuntu-latest
     outputs:
       npm_ready: ${{ steps.registry.outputs.ready }}
@@ -34,30 +34,28 @@ jobs:
           }
           test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
           git merge-base --is-ancestor HEAD origin/main
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: node dist/cli.js --preset strict --format-check
-      - name: Test the actual package in an empty project
-        run: bash scripts/test-package.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: package
-          if-no-files-found: error
-          path: |
-            anti-slop-ci-*.tgz
-            SHA256SUMS
+
       - name: Check npm registration
         id: registry
         run: |
           status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' https://registry.npmjs.org/anti-slop-ci)
           case "$status" in
             200) echo 'ready=true' >> "$GITHUB_OUTPUT" ;;
-            404) echo 'First publish required. See CONTRIBUTING.md for npm setup.' >> "$GITHUB_STEP_SUMMARY" ;;
+            404)
+              echo "::warning::The package is not registered. Skipping npm publication."
+              echo 'First publish required. See CONTRIBUTING.md for npm setup.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
             *) echo "::error::npm registry returned HTTP $status"; exit 1 ;;
           esac
 
+  quality:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+
   github:
-    needs: package
+    needs: quality
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -95,8 +93,8 @@ jobs:
           fi
 
   npm:
-    needs: [package, github]
-    if: needs.package.outputs.npm_ready == 'true'
+    needs: [validate, github]
+    if: needs.validate.outputs.npm_ready == 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:

@@ -9,10 +9,11 @@ sha256sum "$archive" > SHA256SUMS
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 npm install --prefix "$project" --no-audit --no-fund --ignore-scripts "$PWD/$archive"
-cd "$project"
-
-cli=./node_modules/.bin/anti-slop-ci
+cli="$project/node_modules/.bin/anti-slop-ci"
 test "$("$cli" --version)" = "$version"
+"$cli" --preset strict --format-check --format github
+
+cd "$project"
 echo 'export const value = 42;' > example.ts
 "$cli" --preset strict --format-check
 
