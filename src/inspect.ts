@@ -5,6 +5,7 @@ import { parse, type Parsed } from "./tree.ts";
 import type { Settings } from "./config.ts";
 import { isTest } from "./lint.ts";
 import { Report } from "./findings.ts";
+import { uiText, type UiText } from "./ui.ts";
 import { isFunction, nameOf, scopeOf, type Fn } from "./parse.ts";
 import { fingerprint, type Implementation } from "./reuse.ts";
 
@@ -195,7 +196,7 @@ export function inspect(path: string, source: string, settings: Settings) {
   const report = new Report(path, settings);
   const implementations: Implementation[] = [];
   const scopes: Scope[] = [];
-  const result = { report, implementations, scopes };
+  const result = { report, implementations, scopes, ui: undefined as UiText | undefined };
   if (path.endsWith(".json")) {
     checkConfig(source, report);
     return result;
@@ -205,6 +206,9 @@ export function inspect(path: string, source: string, settings: Settings) {
   }
   const production = !isTest(path);
   const parsed = parse(path, source);
+  if (settings.levels["no-stale-ui-assertion"] !== "off") {
+    result.ui = uiText(parsed.nodes, !production);
+  }
   checkComments(parsed, source, report);
   const lines = production ? sizes(source, report) : [];
   const views = components(parsed.nodes);

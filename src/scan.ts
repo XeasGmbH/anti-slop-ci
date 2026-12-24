@@ -6,6 +6,7 @@ import { regressions } from "./metrics.ts";
 import { inspect } from "./inspect.ts";
 import { Batch, isTest } from "./lint.ts";
 import { duplicates, type Implementation } from "./reuse.ts";
+import { uiFindings } from "./ui-scan.ts";
 
 type Selection = ReturnType<typeof listFiles>;
 type Analysis = ReturnType<typeof inspect>;
@@ -38,18 +39,21 @@ function context(
   before: Implementation[],
   after: Implementation[],
 ) {
+  const removed: Analysis[] = [];
   const { changes, files, sources } = selection;
   if (!sources || !changes) {
-    return;
+    return removed;
   }
   for (const [path, old] of changes) {
     if (old && !files.has(path)) {
-      before.push(...inspect(old, original(sources, old), settings).implementations);
+      const previous = inspect(old, original(sources, old), settings);
+      removed.push(previous);
+      before.push(...previous.implementations);
     }
   }
   const anchors = newBodies(before, after);
   if (!anchors.length) {
-    return;
+    return removed;
   }
   for (const path of files) {
     if (changes.has(path) || isTest(path) || path.endsWith(".json")) {
@@ -62,6 +66,7 @@ function context(
       after.push(...implementations);
     }
   }
+  return removed;
 }
 
 function summarize(pairs: Pair[], selection: Selection, settings: Settings) {
@@ -78,8 +83,9 @@ function summarize(pairs: Pair[], selection: Selection, settings: Settings) {
       before.push({ ...item, path: current.report.path });
     }
   }
-  context(selection, settings, before, after);
+  const removed = context(selection, settings, before, after);
   hits.push(...duplicates(before, after, settings));
+  hits.push(...uiFindings(pairs, removed, selection, settings));
   const findings = hits
     .map(publicFinding)
     .sort((a, b) => a.path.localeCompare(b.path, "en") || a.line - b.line || a.column - b.column);
