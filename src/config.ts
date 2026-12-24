@@ -24,6 +24,7 @@ const defaults = {
   "no-inline-helper": "warn",
   "no-comments": "off",
   "no-only": "error",
+  "no-stale-ui-assertion": "warn",
   ...lintDefaults,
   format: "off",
   "strict-typescript": "warn",

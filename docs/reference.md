@@ -71,6 +71,14 @@ The default preset is `standard`. Use `strict` to promote warnings to errors and
 | `max-expression-depth` | 6 nested operations on a line |
 | `max-regex-length` | 64 pattern characters in a regex literal |
 
+### Negative UI assertions
+
+`no-stale-ui-assertion` warns in standard mode and fails in strict mode. It checks direct Testing Library queries such as `expect(screen.queryByText("Old menu")).toBeNull()` and `expect(screen.queryByRole("button", { name: "Old menu" })).not.toBeInTheDocument()`. Removing the last matching label from application code can flag an unchanged test in a diff scan.
+
+The scanner compares static strings and simple literal patterns with text in scanned JavaScript and TypeScript application files and the same test file. It normalizes case and whitespace and excludes test titles and the labels of other absence checks. The check is heuristic. Unrelated text can match, and translations, generated labels and external fixtures can be missing. Dynamic queries, complex patterns and mock calls require review.
+
+When removing a feature, test the current user flow. Keep checks for actual behavior such as denying access or hiding a secret. Use the fixture value directly for data-driven assertions. Set `"no-stale-ui-assertion": "off"` under `rules` to disable this check.
+
 ## Configuration
 
 No configuration is required. To change the defaults, create `.anti-slop.json` at the scan root.
